@@ -1,1 +1,49 @@
+name: Crear APK
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "superj-v3.zip"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar archivos del repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Descomprimir proyecto
+        run: |
+          mkdir proyecto
+          unzip -q superj-v3.zip -d proyecto
+          echo "Contenido del ZIP:"
+          find proyecto -maxdepth 3 -type f | head -80
+
+      - name: Compilar APK
+        run: |
+          DIR="$(find proyecto -name settings.gradle -o -name settings.gradle.kts | head -1 | xargs dirname)"
+          if [ -z "$DIR" ]; then echo "No se encontró settings.gradle en el ZIP"; exit 1; fi
+          gradle -p "$DIR" assembleDebug
+
+      - name: Publicar APK para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperJ-TV-APK
+          path: proyecto/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
